@@ -1,1 +1,454 @@
-lms-secure.html
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SecureLMS | منصة تعليمية محمية</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b1120; --card: #131c31; --card-hover: #1b2844;
+      --text: #f1f5f9; --muted: #94a3b8; --primary: #38bdf8;
+      --primary-dark: #0284c7; --danger: #ef4444; --success: #22c55e;
+      --warn: #f59e0b; --border: #253352;
+    }
+    * {
+      box-sizing: border-box;
+      font-family: 'Cairo', system-ui, sans-serif;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+    }
+    input, textarea, select {
+      -webkit-user-select: text;
+      user-select: text;
+      width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); padding: 10px 12px;
+      border-radius: 10px; margin-top: 6px; margin-bottom: 12px;
+      font-size: 0.95rem;
+    }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 18px; }
+    header {
+      background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 12px 18px; position: sticky; top: 0; z-index: 50;
+    }
+    .header-inner {
+      max-width: 1120px; margin: 0 auto; display: flex;
+      justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .brand { font-size: 1.25rem; font-weight: 800; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+    button {
+      background: var(--card-hover); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 15px; border-radius: 10px; cursor: pointer; font-weight: 700;
+      font-size: 0.9rem; transition: 0.15s;
+    }
+    button:hover { border-color: var(--primary); }
+    .btn-primary { background: var(--primary); color: #0b1120; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-dark); color: #fff; }
+    .btn-danger { background: rgba(239,68,68,0.15); color: var(--danger); border-color: var(--danger); }
+    .badge {
+      display: inline-block; padding: 3px 10px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 700; background: rgba(56,189,248,0.15); color: var(--primary);
+    }
+    .badge-warn { background: rgba(245,158,11,0.15); color: var(--warn); }
+    .badge-success { background: rgba(34,197,94,0.15); color: var(--success); }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px;
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px; margin-top: 16px;
+    }
+    .course-card { cursor: pointer; transition: 0.15s; }
+    .course-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .hidden { display: none !important; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .space-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* =========================================
+       مشغل الفيديو المحمي + العلامة المائية
+       ========================================= */
+    .player-wrapper {
+      position: relative; width: 100%; aspect-ratio: 16 / 9;
+      background: #000; border-radius: 14px; overflow: hidden;
+      border: 1px solid var(--border); margin-top: 12px;
+    }
+    .player-wrapper video,
+    .player-wrapper iframe {
+      width: 100%; height: 100%; border: none; display: block;
+    }
+    .watermark {
+      position: absolute; pointer-events: none; z-index: 20;
+      color: rgba(255, 255, 255, 0.28); font-weight: 800;
+      font-size: clamp(0.75rem, 1.5vw, 1.05rem);
+      padding: 4px 10px; border-radius: 6px;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      transition: top 0.8s ease, left 0.8s ease;
+      white-space: nowrap;
+      user-select: none;
+    }
+    /* طبقة الحماية عند فقدان التركيز (Blur Shield) */
+    #privacyShield {
+      position: fixed; inset: 0; background: rgba(11, 17, 32, 0.96);
+      backdrop-filter: blur(18px); z-index: 9999;
+      display: none; align-items: center; justify-content: center;
+      flex-direction: column; text-align: center; padding: 20px;
+    }
+    #privacyShield.active { display: flex; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100; padding: 16px;
+    }
+    .modal {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 22px; width: 100%; max-width: 500px;
+    }
+    .toast {
+      position: fixed; bottom: 20px; left: 20px; z-index: 200;
+      background: var(--primary); color: #0b1120; padding: 10px 18px;
+      border-radius: 10px; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .security-bar {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;
+      padding-top: 12px; border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- درع الخصوصية لمنع التقاط الشاشة عند تبديل التاب أو التصغير -->
+  <div id="privacyShield">
+    <h2 style="color:var(--warn); margin:0 0 8px;">🔒 تم إخفاء المحتوى مؤقتًا</h2>
+    <p class="muted" style="max-width:420px;">لحماية حقوق المحتوى، يتم إخفاء الفيديو عند مغادرة الصفحة أو فتح نافذة أخرى.</p>
+    <button class="btn-primary" style="margin-top:14px;" onclick="dismissShield()">العودة للمشاهدة</button>
+  </div>
+
+  <header>
+    <div class="header-inner">
+      <div class="brand">🛡️ SecureLMS</div>
+      <div class="row">
+        <span id="deviceBadge" class="badge badge-success hidden"></span>
+        <span id="userBadge" class="badge hidden"></span>
+        <button id="adminBtn" class="hidden" onclick="openAdminModal()">+ إضافة فيديو</button>
+        <button id="logoutBtn" class="btn-danger hidden" onclick="logout()">خروج</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- شاشة تسجيل الدخول -->
+    <section id="loginView" class="card" style="max-width:460px; margin:40px auto;">
+      <h2 style="margin-top:0;">تسجيل الدخول للمنصة</h2>
+      <p class="muted">كل حساب مرتبط بجهاز واحد فقط، وبياناتك بتظهر كعلامة مائية متحركة فوق الفيديو لمنع التسريب.</p>
+      <label>الاسم الكامل</label>
+      <input id="loginName" placeholder="اكتب اسم الطالب" />
+      <label>البريد الإلكتروني</label>
+      <input id="loginEmail" type="email" placeholder="student@example.com" />
+      <label>نوع الحساب (للتجربة)</label>
+      <select id="loginRole">
+        <option value="student">طالب</option>
+        <option value="admin">مدير المنصة (Admin)</option>
+      </select>
+      <button class="btn-primary" style="width:100%;" onclick="login()">دخول وربط الجهاز 🔒</button>
+    </section>
+
+    <!-- شاشة المنصة الرئيسية -->
+    <section id="dashboardView" class="hidden">
+      <div class="space-between">
+        <div>
+          <h2 style="margin:0;">الكورسات والمحاضرات</h2>
+          <p class="muted" style="margin:4px 0 0;">اختر الفيديو لفتحه في المشغل المحمي.</p>
+        </div>
+      </div>
+
+      <div id="coursesGrid" class="grid"></div>
+
+      <!-- قسم مشغل الفيديو المحمي -->
+      <div id="playerCard" class="card hidden" style="margin-top:22px;">
+        <div class="space-between">
+          <div>
+            <h3 id="currentVideoTitle" style="margin:0;"></h3>
+            <p id="currentVideoMeta" class="muted" style="margin:4px 0 0;"></p>
+          </div>
+          <button onclick="closePlayer()">إغلاق المشغل</button>
+        </div>
+
+        <div class="player-wrapper" id="playerWrapper">
+          <!-- العلامة المائية المتحركة -->
+          <div id="watermark" class="watermark"></div>
+          <div id="mediaContainer" style="width:100%; height:100%;"></div>
+        </div>
+
+        <div class="security-bar">
+          <span class="badge badge-success">✓ Watermark متحرك</span>
+          <span class="badge badge-success">✓ منع كليك يمين والنسخ</span>
+          <span class="badge badge-success">✓ Blur Shield</span>
+          <span class="badge badge-warn">✓ جهاز واحد مسموح</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal إضافة فيديو للأدمن -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+    <div class="modal" id="modalContent"></div>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    // =========================================================================
+    // 1. إعدادات الحماية ومنع السرقة (Anti-Piracy Layer)
+    // =========================================================================
+    document.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      showToast('تم تعطيل القائمة للحفاظ على حقوق المحتوى 🔒', true);
+    });
+
+    document.addEventListener('copy', (e) => {
+      e.preventDefault();
+      showToast('تم تعطيل النسخ 🔒', true);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (
+        e.key === 'F12' ||
+        e.key === 'PrintScreen' ||
+        (e.ctrlKey && ['s', 'u', 'p', 'c'].includes(k)) ||
+        (e.ctrlKey && e.shiftKey && ['i', 'j', 'c'].includes(k))
+      ) {
+        e.preventDefault();
+        if (e.key === 'PrintScreen') activateShield();
+        showToast('هذا الاختصار معطّل لحماية المحتوى 🔒', true);
+      }
+    });
+
+    // Blur Shield عند تبديل التاب أو الخروج من النافذة
+    function activateShield() {
+      const v = document.querySelector('#mediaContainer video');
+      if (v) v.pause();
+      document.getElementById('privacyShield').classList.add('active');
+    }
+    function dismissShield() {
+      document.getElementById('privacyShield').classList.remove('active');
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && currentUser) activateShield();
+    });
+
+    // =========================================================================
+    // 2. إدارة الجلسة وربط الجهاز (Device Limit Simulation)
+    // =========================================================================
+    function getOrCreateDeviceId() {
+      let id = localStorage.getItem('secure_lms_device_id');
+      if (!id) {
+        id = 'DEV-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+        localStorage.setItem('secure_lms_device_id', id);
+      }
+      return id;
+    }
+
+    let currentUser = JSON.parse(localStorage.getItem('secure_lms_user') || 'null');
+    let watermarkTimer = null;
+
+    // بيانات تجريبية جاهزة (تقدر تبدلها بـ Supabase)
+    let videos = JSON.parse(localStorage.getItem('secure_lms_videos') || 'null') || [
+      {
+        id: 1,
+        title: 'محاضرة تجريبية — نظام الحماية',
+        instructor: 'SecureLMS Demo',
+        type: 'mp4',
+        url: 'https://www.w3schools.com/html/mov_bbb.mp4'
+      }
+    ];
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.background = isError ? 'var(--danger)' : 'var(--primary)';
+      el.style.color = isError ? '#fff' : '#0b1120';
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function openModal(html) {
+      document.getElementById('modalContent').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+    }
+
+    function login() {
+      const name = document.getElementById('loginName').value.trim();
+      const email = document.getElementById('loginEmail').value.trim();
+      const role = document.getElementById('loginRole').value;
+      if (!name || !email) return showToast('اكتب الاسم والإيميل الأول', true);
+
+      currentUser = {
+        name,
+        email,
+        role,
+        deviceId: getOrCreateDeviceId(),
+        sessionCode: 'SID-' + Math.floor(1000 + Math.random() * 9000)
+      };
+      localStorage.setItem('secure_lms_user', JSON.stringify(currentUser));
+      renderApp();
+      showToast('تم تسجيل الدخول وربط جهازك بنجاح 🔒');
+    }
+
+    function logout() {
+      closePlayer();
+      currentUser = null;
+      localStorage.removeItem('secure_lms_user');
+      renderApp();
+      showToast('تم تسجيل الخروج');
+    }
+
+    function renderApp() {
+      const loginView = document.getElementById('loginView');
+      const dashboardView = document.getElementById('dashboardView');
+      const userBadge = document.getElementById('userBadge');
+      const deviceBadge = document.getElementById('deviceBadge');
+      const adminBtn = document.getElementById('adminBtn');
+      const logoutBtn = document.getElementById('logoutBtn');
+
+      if (!currentUser) {
+        loginView.classList.remove('hidden');
+        dashboardView.classList.add('hidden');
+        userBadge.classList.add('hidden');
+        deviceBadge.classList.add('hidden');
+        adminBtn.classList.add('hidden');
+        logoutBtn.classList.add('hidden');
+        return;
+      }
+
+      loginView.classList.add('hidden');
+      dashboardView.classList.remove('hidden');
+      userBadge.classList.remove('hidden');
+      deviceBadge.classList.remove('hidden');
+      logoutBtn.classList.remove('hidden');
+      userBadge.textContent = currentUser.name;
+      deviceBadge.textContent = currentUser.deviceId;
+      if (currentUser.role === 'admin') adminBtn.classList.remove('hidden');
+      else adminBtn.classList.add('hidden');
+
+      renderCourses();
+    }
+
+    function renderCourses() {
+      const grid = document.getElementById('coursesGrid');
+      grid.innerHTML = videos.map(v => `
+        <div class="card course-card" onclick="openPlayer(${v.id})">
+          <div class="space-between">
+            <span class="badge">${v.type === 'iframe' ? 'DRM / Embed' : 'MP4 / HLS'}</span>
+            <span class="muted">${v.instructor}</span>
+          </div>
+          <h3 style="margin:12px 0 4px;">${v.title}</h3>
+          <span class="muted">اضغط للمشاهدة في المشغل المحمي</span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 3. المشغل + العلامة المائية المتحركة (Dynamic Watermark)
+    // =========================================================================
+    function openPlayer(id) {
+      const v = videos.find(x => x.id === id);
+      if (!v) return;
+
+      document.getElementById('playerCard').classList.remove('hidden');
+      document.getElementById('currentVideoTitle').textContent = v.title;
+      document.getElementById('currentVideoMeta').textContent = `${v.instructor} · محمي بالعلامة المائية`;
+
+      const container = document.getElementById('mediaContainer');
+      if (v.type === 'iframe') {
+        container.innerHTML = `<iframe src="${v.url}" allow="encrypted-media; fullscreen" allowfullscreen></iframe>`;
+      } else {
+        container.innerHTML = `
+          <video controls controlsList="nodownload noplaybackrate" disablePictureInPicture oncontextmenu="return false;" autoplay>
+            <source src="${v.url}" type="video/mp4" />
+            متصفحك لا يدعم تشغيل الفيديو.
+          </video>
+        `;
+      }
+
+      startWatermark();
+      document.getElementById('playerCard').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function closePlayer() {
+      document.getElementById('playerCard').classList.add('hidden');
+      document.getElementById('mediaContainer').innerHTML = '';
+      if (watermarkTimer) {
+        clearInterval(watermarkTimer);
+        watermarkTimer = null;
+      }
+    }
+
+    function startWatermark() {
+      const wm = document.getElementById('watermark');
+      wm.textContent = `${currentUser.name} | ${currentUser.email} | ${currentUser.sessionCode}`;
+      const move = () => {
+        const top = Math.floor(10 + Math.random() * 72);
+        const left = Math.floor(8 + Math.random() * 52);
+        wm.style.top = top + '%';
+        wm.style.left = left + '%';
+      };
+      move();
+      if (watermarkTimer) clearInterval(watermarkTimer);
+      watermarkTimer = setInterval(move, 4000);
+    }
+
+    // =========================================================================
+    // 4. لوحة إضافة فيديو للأدمن
+    // =========================================================================
+    function openAdminModal() {
+      openModal(`
+        <div class="space-between">
+          <h3 style="margin:0;">إضافة فيديو جديد</h3>
+          <button onclick="closeModal()">إغلاق</button>
+        </div>
+        <div style="margin-top:12px;">
+          <label>عنوان المحاضرة</label>
+          <input id="newVidTitle" placeholder="مثال: Lecture 1 - Intro" />
+          <label>اسم المحاضر / الكورس</label>
+          <input id="newVidInst" placeholder="Dr. ..." />
+          <label>نوع الرابط</label>
+          <select id="newVidType">
+            <option value="mp4">رابط MP4 مباشر</option>
+            <option value="iframe">Embed URL (Bunny.net / VdoCipher / DRM)</option>
+          </select>
+          <label>رابط الفيديو</label>
+          <input id="newVidUrl" placeholder="https://..." />
+          <button class="btn-primary" style="width:100%;" onclick="addVideo()">إضافة للمنصة</button>
+        </div>
+      `);
+    }
+
+    function addVideo() {
+      const title = document.getElementById('newVidTitle').value.trim();
+      const instructor = document.getElementById('newVidInst').value.trim() || 'محاضر';
+      const type = document.getElementById('newVidType').value;
+      const url = document.getElementById('newVidUrl').value.trim();
+      if (!title || !url) return showToast('أدخل العنوان والرابط', true);
+
+      videos.unshift({ id: Date.now(), title, instructor, type, url });
+      localStorage.setItem('secure_lms_videos', JSON.stringify(videos));
+      closeModal();
+      renderCourses();
+      showToast('تم إضافة الفيديو بنجاح!');
+    }
+
+    renderApp();
+  </script>
+</body>
+</html>
